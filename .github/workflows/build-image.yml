@@ -29,5 +29,5 @@ jobs:
           context: .
           push: true
           tags: |
-            ghcr.io/${{ github.repository_owner }}/retro-principios-agilidad:latest
-            ghcr.io/${{ github.repository_owner }}/retro-principios-agilidad:${{ github.sha }}
+            ghcr.io/javierpowerflow/retro-principios-agilidad:latest
+            ghcr.io/javierpowerflow/retro-principios-agilidad:${{ github.sha }}
