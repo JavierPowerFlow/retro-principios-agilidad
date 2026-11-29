@@ -129,27 +129,27 @@ export function LandingPage() {
               src="/assets/aistudio/hoa-logo-spanish_62537b4c.png"
               alt=""
               referrerPolicy="no-referrer"
-              className="absolute inset-0 w-full h-full object-contain object-center lg:object-right opacity-20 sm:opacity-30 lg:opacity-90 p-6 sm:p-10 lg:pr-12 xl:pr-24"
+              className="absolute inset-0 w-full h-full object-contain object-center lg:object-right opacity-25 sm:opacity-35 lg:opacity-95 p-6 sm:p-10 lg:py-12 lg:pr-10 xl:pr-20"
             />
-            {/* Calibrated directional scrim preserving WCAG AA contrast on text while letting the emblem shine */}
-            <div className="absolute inset-0 bg-gradient-to-r from-white via-white/95 via-55% to-white/15 hidden lg:block" />
-            <div className="absolute inset-0 bg-white/78 lg:hidden" />
+            {/* Calibrated directional scrim keeping left copy sharp while showing all four Heart of Agile diamonds */}
+            <div className="absolute inset-0 bg-gradient-to-r from-white from-35% via-white/75 via-48% to-transparent to-62% hidden lg:block" />
+            <div className="absolute inset-0 bg-white/72 lg:hidden" />
           </div>
 
           <div className="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 py-20 sm:py-28 lg:py-32">
-            <div className="max-w-2xl">
+            <div className="max-w-xl">
               <p className="font-display text-sm font-bold text-[#D2006E] tracking-tight mb-4">
                 Retrospectiva de los principios de agilidad
               </p>
 
               <h1
                 className="font-display font-extrabold text-[#121C4E] tracking-tight leading-[1.08] mb-6"
-                style={{ fontSize: 'clamp(2.25rem, 4.2vw, 3.6rem)' }}
+                style={{ fontSize: 'clamp(2.2rem, 3.8vw, 3.35rem)' }}
               >
-                Convierte cada retrospectiva en un equipo de alto desempeño
+                Con cada retrospectiva evoluciona tu equipo para el alto desempeño
               </h1>
 
-              <p className="text-base sm:text-lg text-[#525F7F] leading-relaxed max-w-xl mb-9">
+              <p className="text-base sm:text-lg text-[#525F7F] leading-relaxed max-w-lg mb-9">
                 Evalúa en conjunto cómo aplica tu equipo los 12 principios del Manifiesto Ágil.
                 Cada participante prioriza una torre interactiva de bloques y el facilitador
                 consolida el consenso en tiempo real para enfocar la mejora continua.
