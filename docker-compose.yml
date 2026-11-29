@@ -18,9 +18,9 @@ services:
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.retrospectiva.rule=Host(`${DOMAIN}`)"
-      - "traefik.http.routers.retrospectiva.entrypoints=web,websecure"
+      - "traefik.http.routers.retrospectiva.entrypoints=websecure"
       - "traefik.http.routers.retrospectiva.tls=true"
-      - "traefik.http.routers.retrospectiva.tls.certresolver=mytlschallenge"
+      - "traefik.http.routers.retrospectiva.tls.certresolver=letsencrypt"
       - "traefik.http.services.retrospectiva.loadbalancer.server.port=3000"
     networks:
       - traefik-net
