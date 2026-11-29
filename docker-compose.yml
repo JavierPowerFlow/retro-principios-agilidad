@@ -1,0 +1,30 @@
+services:
+  retrospectiva-agil:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: retrospectiva-agil
+    restart: unless-stopped
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - APP_URL=https://${DOMAIN}
+      - SMTP_HOST=${SMTP_HOST:-}
+      - SMTP_PORT=${SMTP_PORT:-587}
+      - SMTP_USER=${SMTP_USER:-}
+      - SMTP_PASS=${SMTP_PASS:-}
+      - SMTP_FROM=${SMTP_FROM:-}
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.retrospectiva.rule=Host(`${DOMAIN}`)"
+      - "traefik.http.routers.retrospectiva.entrypoints=web,websecure"
+      - "traefik.http.routers.retrospectiva.tls=true"
+      - "traefik.http.routers.retrospectiva.tls.certresolver=mytlschallenge"
+      - "traefik.http.services.retrospectiva.loadbalancer.server.port=3000"
+    networks:
+      - traefik-net
+
+networks:
+  traefik-net:
+    name: ${TRAEFIK_NETWORK:-root_default}
+    external: true
