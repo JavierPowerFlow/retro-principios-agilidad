@@ -117,6 +117,8 @@ export interface ConsolidatedBlock {
 
 export interface SessionSnapshot {
   sessionId: string;
+  sessionName: string;
+  startedAt: string;
   status: SessionStatus;
   facilitator: FacilitatorInfo | null;
   participants: ParticipantInfo[];

@@ -2,6 +2,7 @@ import {
   AlertCircle,
   ArrowRight,
   BarChart3,
+  Download,
   Loader2,
   Lock,
   Power,
@@ -15,6 +16,7 @@ import { ConsolidatedTower } from '../components/ConsolidatedTower';
 import { FloatingParticipantsStage } from '../components/FloatingParticipantsStage';
 import { Navbar } from '../components/Navbar';
 import { useSession } from '../context/SessionContext';
+import { exportConsolidatedResultsPdf } from '../utils/exportResultsPdf';
 
 export function FacilitatorPage() {
   const navigate = useNavigate();
@@ -27,10 +29,15 @@ export function FacilitatorPage() {
     endSession,
   } = useSession();
 
+  const [sessionNameInput, setSessionNameInput] = useState('');
   const [nameInput, setNameInput] = useState('');
-  const [nameTouched, setNameTouched] = useState(false);
+  const [touched, setTouched] = useState<{ sessionName: boolean; name: boolean }>({
+    sessionName: false,
+    name: false,
+  });
   const [isStarting, setIsStarting] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [confirmEndOpen, setConfirmEndOpen] = useState(false);
   const [isEnding, setIsEnding] = useState(false);
 
@@ -39,28 +46,67 @@ export function FacilitatorPage() {
   const participants = snapshot?.participants ?? [];
   const reorderedCount = participants.filter((p) => p.hasReordered).length;
 
+  const sessionDateFormatted = snapshot?.startedAt
+    ? new Intl.DateTimeFormat('es-EC', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+      }).format(new Date(snapshot.startedAt))
+    : '';
+
+  const sessionNameError =
+    touched.sessionName && sessionNameInput.trim().length < 2
+      ? 'Ingresa el nombre de la sesión (mínimo 2 caracteres).'
+      : touched.sessionName && sessionNameInput.trim().length > 100
+        ? 'El nombre de la sesión no puede superar los 100 caracteres.'
+        : '';
+
   const nameError =
-    nameTouched && nameInput.trim().length < 2
+    touched.name && nameInput.trim().length < 2
       ? 'Ingresa tu nombre de facilitador (mínimo 2 caracteres).'
       : '';
 
   const handleStartFacilitator = async (event: React.FormEvent) => {
     event.preventDefault();
-    setNameTouched(true);
-    if (nameInput.trim().length < 2) {
-      toast.error('Ingresa tu nombre para abrir la sesión.');
+    setTouched({ sessionName: true, name: true });
+    if (
+      sessionNameInput.trim().length < 2 ||
+      sessionNameInput.trim().length > 100 ||
+      nameInput.trim().length < 2
+    ) {
+      toast.error('Completa el nombre de la sesión y tu nombre de facilitador.');
       return;
     }
 
     setIsStarting(true);
     try {
-      await startFacilitatorSession(nameInput.trim());
-      toast.success('Panel de facilitador activado. Ya puedes recibir participantes.');
+      await startFacilitatorSession(nameInput.trim(), sessionNameInput.trim());
+      toast.success(`Sesión "${sessionNameInput.trim()}" abierta. Ya puedes recibir participantes.`);
     } catch (error) {
       const msg = error instanceof Error ? error.message : 'No fue posible abrir la sesión.';
       toast.error(msg);
     } finally {
       setIsStarting(false);
+    }
+  };
+
+  const handleDownloadPdf = () => {
+    if (!snapshot || !isResultsPublished) return;
+    setIsExportingPdf(true);
+    try {
+      exportConsolidatedResultsPdf({
+        sessionName: snapshot.sessionName || 'Retrospectiva de los principios de agilidad',
+        facilitatorName: snapshot.facilitator?.name || 'Facilitador',
+        sessionDate: snapshot.startedAt ? new Date(snapshot.startedAt) : new Date(),
+        blocks: snapshot.consolidated,
+        participants: snapshot.participants,
+      });
+      toast.success('Archivo PDF con el resultado consolidado descargado.');
+    } catch (error) {
+      console.error('Error generating PDF:', error);
+      toast.error('No se pudo generar el archivo PDF. Intenta nuevamente.');
+    } finally {
+      window.setTimeout(() => setIsExportingPdf(false), 250);
     }
   };
 
@@ -159,6 +205,36 @@ export function FacilitatorPage() {
             <form onSubmit={handleStartFacilitator} noValidate className="space-y-5">
               <div>
                 <label
+                  htmlFor="admin-session-name"
+                  className="block text-sm font-semibold text-[#121C4E] mb-1.5"
+                >
+                  Nombre de la sesión <span className="text-[#D2006E]">*</span>
+                </label>
+                <input
+                  id="admin-session-name"
+                  type="text"
+                  autoFocus
+                  value={sessionNameInput}
+                  onChange={(e) => setSessionNameInput(e.target.value)}
+                  onBlur={() => setTouched((prev) => ({ ...prev, sessionName: true }))}
+                  placeholder="Ej. Retrospectiva Sprint 14 · Tribu Digital"
+                  aria-invalid={Boolean(sessionNameError)}
+                  className={`w-full px-4 py-3 rounded-lg border text-sm text-[#121C4E] placeholder:text-[#94A3B8] transition-colors ${
+                    sessionNameError
+                      ? 'border-[#DC2626] bg-[#FEF2F2]/40'
+                      : 'border-[#E2E6F0] bg-white hover:border-[#CBD5E1]'
+                  }`}
+                />
+                {sessionNameError && (
+                  <p className="mt-1.5 flex items-center gap-1.5 text-xs text-[#DC2626]">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                    <span>{sessionNameError}</span>
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label
                   htmlFor="admin-facilitator-name"
                   className="block text-sm font-semibold text-[#121C4E] mb-1.5"
                 >
@@ -167,10 +243,9 @@ export function FacilitatorPage() {
                 <input
                   id="admin-facilitator-name"
                   type="text"
-                  autoFocus
                   value={nameInput}
                   onChange={(e) => setNameInput(e.target.value)}
-                  onBlur={() => setNameTouched(true)}
+                  onBlur={() => setTouched((prev) => ({ ...prev, name: true }))}
                   placeholder="Ej. Roberto Salgado"
                   aria-invalid={Boolean(nameError)}
                   className={`w-full px-4 py-3 rounded-lg border text-sm text-[#121C4E] placeholder:text-[#94A3B8] transition-colors ${
@@ -216,12 +291,19 @@ export function FacilitatorPage() {
                   Panel Facilitador
                 </p>
                 <h1 className="font-display text-2xl font-extrabold text-[#121C4E] tracking-tight">
-                  Retrospectiva en curso
+                  {snapshot?.sessionName || 'Retrospectiva en curso'}
                 </h1>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:text-sm text-[#525F7F] mt-1.5 tabular-nums">
                   <span>
-                    Facilitador: <strong className="text-[#121C4E]">{snapshot?.facilitator?.name}</strong>
+                    Facilitador:{' '}
+                    <strong className="text-[#121C4E]">{snapshot?.facilitator?.name}</strong>
                   </span>
+                  {sessionDateFormatted && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span>{sessionDateFormatted}</span>
+                    </>
+                  )}
                   <span aria-hidden="true">·</span>
                   <span>
                     Participantes: <strong className="text-[#121C4E]">{participants.length}</strong>
@@ -237,7 +319,7 @@ export function FacilitatorPage() {
               </div>
 
               <div className="flex flex-wrap items-center gap-3 shrink-0">
-                {!isResultsPublished && (
+                {!isResultsPublished ? (
                   <button
                     type="button"
                     onClick={handleShowResults}
@@ -253,6 +335,25 @@ export function FacilitatorPage() {
                       <>
                         <BarChart3 className="w-4 h-4" />
                         Mostrar resultados
+                      </>
+                    )}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleDownloadPdf}
+                    disabled={isExportingPdf}
+                    className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-lg bg-[#D2006E] hover:bg-[#B0005B] disabled:opacity-60 text-white font-display text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer"
+                  >
+                    {isExportingPdf ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        Generando PDF...
+                      </>
+                    ) : (
+                      <>
+                        <Download className="w-4 h-4" />
+                        Descargar PDF
                       </>
                     )}
                   </button>

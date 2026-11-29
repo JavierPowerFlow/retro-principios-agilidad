@@ -262,6 +262,11 @@ export function ParticipantPage() {
 
                 <div className="mt-6 pt-5 border-t border-[#E2E6F0] flex flex-wrap items-center justify-between gap-2 text-xs text-[#525F7F]">
                   <span>
+                    {snapshot?.sessionName ? (
+                      <>
+                        Sesión: <strong className="text-[#121C4E]">{snapshot.sessionName}</strong> ·{' '}
+                      </>
+                    ) : null}
                     Facilitador:{' '}
                     <strong className="text-[#121C4E]">
                       {snapshot?.facilitator?.name ?? 'Pendiente de iniciar'}
@@ -290,6 +295,14 @@ export function ParticipantPage() {
                   Hola, {currentParticipant.name}
                 </h1>
                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[#525F7F] mt-1.5">
+                  {snapshot?.sessionName && (
+                    <>
+                      <span>
+                        Sesión: <strong className="text-[#121C4E]">{snapshot.sessionName}</strong>
+                      </span>
+                      <span aria-hidden="true">·</span>
+                    </>
+                  )}
                   <span>
                     Facilitador:{' '}
                     <strong className="text-[#121C4E]">

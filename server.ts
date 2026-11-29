@@ -31,6 +31,8 @@ interface ContactSubmission {
 
 interface InternalSessionState {
   sessionId: string;
+  sessionName: string;
+  startedAt: string;
   status: SessionStatus;
   facilitator: FacilitatorInfo | null;
   participants: Map<string, ParticipantInfo>;
@@ -38,12 +40,15 @@ interface InternalSessionState {
 }
 
 function createFreshSession(): InternalSessionState {
+  const now = new Date().toISOString();
   return {
     sessionId: crypto.randomUUID(),
+    sessionName: '',
+    startedAt: now,
     status: 'idle',
     facilitator: null,
     participants: new Map<string, ParticipantInfo>(),
-    updatedAt: new Date().toISOString(),
+    updatedAt: now,
   };
 }
 
@@ -59,6 +64,8 @@ function buildSnapshot(): SessionSnapshot {
 
   return {
     sessionId: session.sessionId,
+    sessionName: session.sessionName,
+    startedAt: session.startedAt,
     status: session.status,
     facilitator: session.facilitator,
     participants: participantsList,
@@ -119,7 +126,8 @@ async function startServer() {
 
   app.post('/api/session/facilitator', (req, res) => {
     const rawName = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
-    const facilitatorName = rawName.length >= 2 ? rawName.slice(0, 60) : 'Facilitador';
+    const rawSessionName =
+      typeof req.body?.sessionName === 'string' ? req.body.sessionName.trim() : '';
     const existingToken = typeof req.body?.facilitatorId === 'string' ? req.body.facilitatorId : '';
 
     // Allow the active facilitator to re-enter their own session seamlessly
@@ -138,17 +146,29 @@ async function startServer() {
       return;
     }
 
+    if (rawSessionName.length < 2 || rawSessionName.length > 100) {
+      res.status(400).json({
+        error: 'Ingresa un nombre válido para la sesión (entre 2 y 100 caracteres).',
+      });
+      return;
+    }
+
+    const facilitatorName = rawName.length >= 2 ? rawName.slice(0, 60) : 'Facilitador';
+    const now = new Date().toISOString();
+
     const facilitator: FacilitatorInfo = {
       id: crypto.randomUUID(),
       name: facilitatorName,
-      joinedAt: new Date().toISOString(),
+      joinedAt: now,
     };
 
     session.facilitator = facilitator;
+    session.sessionName = rawSessionName;
+    session.startedAt = now;
     if (session.status === 'idle') {
       session.status = 'active';
     }
-    session.updatedAt = new Date().toISOString();
+    session.updatedAt = now;
 
     broadcastState('facilitator:joined');
 

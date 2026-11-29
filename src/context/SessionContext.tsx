@@ -20,7 +20,7 @@ interface SessionContextValue {
   localParticipantId: string | null;
   isCurrentUserFacilitator: boolean;
   currentParticipant: ParticipantInfo | null;
-  startFacilitatorSession: (name: string) => Promise<FacilitatorInfo>;
+  startFacilitatorSession: (name: string, sessionName: string) => Promise<FacilitatorInfo>;
   joinAsParticipant: (name: string) => Promise<ParticipantInfo>;
   updateParticipantOrder: (order: number[]) => Promise<void>;
   publishResults: () => Promise<void>;
@@ -179,12 +179,13 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   }, [applySnapshot, refreshSession]);
 
   const startFacilitatorSession = useCallback(
-    async (name: string): Promise<FacilitatorInfo> => {
+    async (name: string, sessionName: string): Promise<FacilitatorInfo> => {
       const response = await fetch('/api/session/facilitator', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name,
+          sessionName,
           facilitatorId: localFacilitatorId ?? undefined,
         }),
       });
