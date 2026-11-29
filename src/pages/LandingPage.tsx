@@ -1,4 +1,4 @@
-import { AlertCircle, ArrowRight, CheckCircle2, Loader2, Send } from 'lucide-react';
+import { AlertCircle, ArrowRight, CheckCircle2, Loader2, Mail, Send } from 'lucide-react';
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -31,7 +31,11 @@ export function LandingPage() {
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [errors, setErrors] = useState<ContactFormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
+  const [submittedInfo, setSubmittedInfo] = useState<{
+    recipient: string;
+    deliveredVia: 'smtp' | 'formsubmit' | 'mailto_fallback';
+    mailtoUrl: string;
+  } | null>(null);
 
   const validate = (values: ContactFormValues): ContactFormErrors => {
     const nextErrors: ContactFormErrors = {};
@@ -84,11 +88,20 @@ export function LandingPage() {
         throw new Error(data.error || 'No se pudo enviar el mensaje.');
       }
 
-      setSubmitted(true);
+      setSubmittedInfo({
+        recipient: data.recipient || 'javier@powerflow.work',
+        deliveredVia: data.deliveredVia || 'mailto_fallback',
+        mailtoUrl: data.mailtoUrl || 'mailto:javier@powerflow.work',
+      });
       setForm({ name: '', email: '', organization: '', message: '' });
       setTouched({});
       setErrors({});
-      toast.success('Mensaje enviado correctamente. Te contactaremos pronto.');
+
+      if (data.deliveredVia === 'mailto_fallback') {
+        toast.success('Mensaje registrado. Haz clic en "Enviar por correo" para abrirlo hacia javier@powerflow.work.');
+      } else {
+        toast.success('Mensaje enviado correctamente a javier@powerflow.work.');
+      }
     } catch (error) {
       const msg = error instanceof Error ? error.message : 'Ocurrió un error al enviar.';
       toast.error(msg);
@@ -300,23 +313,46 @@ export function LandingPage() {
 
               {/* Right Validated Contact Form */}
               <div className="lg:col-span-7 bg-white rounded-2xl border border-[#E2E6F0] p-6 sm:p-8">
-                {submitted ? (
+                {submittedInfo ? (
                   <div className="py-10 text-center space-y-4">
                     <div className="w-12 h-12 rounded-full bg-[#E8F7EE] text-[#15733D] flex items-center justify-center mx-auto">
                       <CheckCircle2 className="w-6 h-6" />
                     </div>
                     <h3 className="font-display text-xl font-bold text-[#121C4E]">
-                      ¡Gracias por escribirnos!
+                      {submittedInfo.deliveredVia === 'mailto_fallback'
+                        ? 'Mensaje listo para enviar'
+                        : '¡Mensaje enviado correctamente!'}
                     </h3>
                     <p className="text-sm text-[#525F7F] max-w-md mx-auto leading-relaxed">
-                      Recibimos tu solicitud correctamente. Nuestro equipo de agilidad revisará tu
-                      mensaje y te responderá muy pronto.
+                      {submittedInfo.deliveredVia === 'mailto_fallback' ? (
+                        <>
+                          Tu consulta dirigida a{' '}
+                          <strong className="text-[#121C4E]">{submittedInfo.recipient}</strong> fue
+                          registrada. Puedes completarla directamente desde tu cliente de correo o
+                          enviar otra consulta.
+                        </>
+                      ) : (
+                        <>
+                          Tu mensaje fue enviado a{' '}
+                          <strong className="text-[#121C4E]">{submittedInfo.recipient}</strong>.
+                          Nuestro equipo revisará tu solicitud y te responderá muy pronto.
+                        </>
+                      )}
                     </p>
-                    <div className="pt-2">
+                    <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
+                      {submittedInfo.deliveredVia === 'mailto_fallback' && (
+                        <a
+                          href={submittedInfo.mailtoUrl}
+                          className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-[#D2006E] hover:bg-[#B0005B] text-white text-sm font-semibold transition-colors whitespace-nowrap"
+                        >
+                          <Mail className="w-4 h-4" />
+                          Enviar por correo a {submittedInfo.recipient}
+                        </a>
+                      )}
                       <button
                         type="button"
-                        onClick={() => setSubmitted(false)}
-                        className="px-5 py-2.5 rounded-lg border border-[#E2E6F0] text-sm font-semibold text-[#121C4E] hover:bg-[#F6F7FA] transition-colors cursor-pointer"
+                        onClick={() => setSubmittedInfo(null)}
+                        className="px-5 py-2.5 rounded-lg border border-[#E2E6F0] text-sm font-semibold text-[#121C4E] hover:bg-[#F6F7FA] transition-colors cursor-pointer whitespace-nowrap"
                       >
                         Enviar otra consulta
                       </button>

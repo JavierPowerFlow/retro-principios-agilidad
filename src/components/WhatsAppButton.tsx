@@ -1,9 +1,10 @@
 import { MessageCircle } from 'lucide-react';
 
+const WHATSAPP_PHONE = '593984613620';
 const WHATSAPP_MESSAGE = encodeURIComponent(
   'Hola, quiero información sobre cómo facilitar una Retrospectiva de los 12 Principios de Agilidad con mi equipo.'
 );
-const WHATSAPP_URL = `https://wa.me/593999999999?text=${WHATSAPP_MESSAGE}`;
+const WHATSAPP_URL = `https://wa.me/${WHATSAPP_PHONE}?text=${WHATSAPP_MESSAGE}`;
 
 export function WhatsAppButton() {
   return (

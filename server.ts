@@ -1,6 +1,8 @@
 import crypto from 'crypto';
+import 'dotenv/config';
 import express from 'express';
 import http from 'http';
+import nodemailer from 'nodemailer';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
@@ -277,7 +279,8 @@ async function startServer() {
     });
   });
 
-  app.post('/api/contact', (req, res) => {
+  app.post('/api/contact', async (req, res) => {
+    const CONTACT_RECIPIENT = 'javier@powerflow.work';
     const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
     const email = typeof req.body?.email === 'string' ? req.body.email.trim() : '';
     const organization = typeof req.body?.organization === 'string' ? req.body.organization.trim() : '';
@@ -309,10 +312,91 @@ async function startServer() {
 
     contactSubmissions.push(submission);
 
+    const subject = `Contacto Retrospectiva Ágil — ${submission.name}`;
+    const textBody = [
+      `Nuevo mensaje desde Retrospectiva de los principios de agilidad`,
+      ``,
+      `Nombre: ${submission.name}`,
+      `Correo: ${submission.email}`,
+      `Equipo / Organización: ${submission.organization || 'No especificado'}`,
+      ``,
+      `Mensaje:`,
+      submission.message,
+    ].join('\n');
+
+    let deliveredVia: 'smtp' | 'formsubmit' | 'mailto_fallback' = 'mailto_fallback';
+
+    // 1. Direct SMTP delivery when configured in environment secrets
+    if (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) {
+      try {
+        const port = Number(process.env.SMTP_PORT) || 587;
+        const transporter = nodemailer.createTransport({
+          host: process.env.SMTP_HOST,
+          port,
+          secure: port === 465,
+          auth: {
+            user: process.env.SMTP_USER,
+            pass: process.env.SMTP_PASS,
+          },
+        });
+
+        await transporter.sendMail({
+          from: process.env.SMTP_FROM || process.env.SMTP_USER,
+          to: CONTACT_RECIPIENT,
+          replyTo: submission.email,
+          subject,
+          text: textBody,
+        });
+        deliveredVia = 'smtp';
+      } catch (err) {
+        console.error('SMTP delivery failed, attempting fallback:', err);
+      }
+    }
+
+    // 2. Fallback relay via FormSubmit AJAX endpoint when SMTP is not configured
+    if (deliveredVia === 'mailto_fallback') {
+      try {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 5000);
+        const relayResponse = await fetch(`https://formsubmit.co/ajax/${CONTACT_RECIPIENT}`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+          },
+          body: JSON.stringify({
+            name: submission.name,
+            email: submission.email,
+            organization: submission.organization || 'No especificado',
+            message: submission.message,
+            _subject: subject,
+            _replyto: submission.email,
+            _captcha: 'false',
+          }),
+          signal: controller.signal,
+        });
+        clearTimeout(timeout);
+
+        if (relayResponse.ok) {
+          const relayData = await relayResponse.json().catch(() => null);
+          if (relayData?.success === 'true' || relayData?.success === true) {
+            deliveredVia = 'formsubmit';
+          }
+        }
+      } catch (err) {
+        console.error('FormSubmit relay unavailable, returning mailto fallback:', err);
+      }
+    }
+
+    const mailtoUrl = `mailto:${CONTACT_RECIPIENT}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(textBody)}`;
+
     res.status(201).json({
       ok: true,
       id: submission.id,
-      message: 'Hemos recibido tu mensaje. Nuestro equipo de agilidad se pondrá en contacto contigo pronto.',
+      recipient: CONTACT_RECIPIENT,
+      deliveredVia,
+      mailtoUrl,
+      message: `Tu mensaje ha sido preparado para ${CONTACT_RECIPIENT}.`,
     });
   });
 
