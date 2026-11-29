@@ -1,5 +1,6 @@
 services:
   retrospectiva-agil:
+    image: ghcr.io/javierpowerflow/retro-principios-agilidad:latest
     build:
       context: .
       dockerfile: Dockerfile
