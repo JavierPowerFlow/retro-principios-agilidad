@@ -14,6 +14,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { ConsolidatedTower } from '../components/ConsolidatedTower';
 import { FloatingParticipantsStage } from '../components/FloatingParticipantsStage';
+import { Footer } from '../components/Footer';
 import { Navbar } from '../components/Navbar';
 import { useSession } from '../context/SessionContext';
 import { exportConsolidatedResultsPdf } from '../utils/exportResultsPdf';
@@ -512,6 +513,7 @@ export function FacilitatorPage() {
           </div>
         )}
       </main>
+      <Footer />
     </div>
   );
 }

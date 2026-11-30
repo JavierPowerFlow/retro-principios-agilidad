@@ -2,6 +2,7 @@ import { AlertCircle, ArrowRight, CheckCircle2, Loader2, Mail, Send } from 'luci
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
+import { Footer } from '../components/Footer';
 import { Navbar } from '../components/Navbar';
 import { WhatsAppButton } from '../components/WhatsAppButton';
 import { AGILE_PRINCIPLES } from '../shared/principles';
@@ -493,33 +494,7 @@ export function LandingPage() {
         </section>
       </main>
 
-      {/* Quiet Corporate Footer */}
-      <footer className="bg-[#121C4E] text-white/80 py-10">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
-          <div>
-            <p className="font-display text-base font-bold text-white">
-              Retrospectiva de los principios de agilidad
-            </p>
-            <p className="text-xs text-white/65 mt-1">
-              Basado en los 12 principios del Manifiesto Ágil · Mejora continua para equipos.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-6 text-sm">
-            <Link to="/acceso" className="hover:text-white transition-colors whitespace-nowrap">
-              Acceso
-            </Link>
-            <Link
-              to="/participante"
-              className="hover:text-white transition-colors whitespace-nowrap"
-            >
-              Panel Participante
-            </Link>
-            <Link to="/admin" className="hover:text-white transition-colors whitespace-nowrap">
-              Panel Facilitador
-            </Link>
-          </div>
-        </div>
-      </footer>
+      <Footer variant="dark" />
 
       <WhatsAppButton />
     </div>

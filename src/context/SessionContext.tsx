@@ -71,7 +71,11 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
         clearLocalIdentities(incoming.sessionId);
 
-        if (hadIdentity && eventName === 'session:ended') {
+        if (hadIdentity && eventName === 'session:expired') {
+          toast.info(
+            'La sesión se cerró automáticamente por más de 1 hora y media de inactividad. Ya puedes iniciar una nueva retrospectiva.'
+          );
+        } else if (hadIdentity && eventName === 'session:ended') {
           toast.info('La sesión ha finalizado. Todo está listo para comenzar una nueva retrospectiva.');
         }
       } else {

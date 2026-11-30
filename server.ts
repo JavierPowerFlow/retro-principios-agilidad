@@ -29,6 +29,9 @@ interface ContactSubmission {
   createdAt: string;
 }
 
+const SESSION_INACTIVITY_TIMEOUT_MS =
+  Math.max(1, Number(process.env.SESSION_TIMEOUT_MINUTES) || 90) * 60 * 1000;
+
 interface InternalSessionState {
   sessionId: string;
   sessionName: string;
@@ -37,19 +40,38 @@ interface InternalSessionState {
   facilitator: FacilitatorInfo | null;
   participants: Map<string, ParticipantInfo>;
   updatedAt: string;
+  lastActivityAt: number;
 }
 
 function createFreshSession(): InternalSessionState {
-  const now = new Date().toISOString();
+  const nowMs = Date.now();
+  const nowIso = new Date(nowMs).toISOString();
   return {
     sessionId: crypto.randomUUID(),
     sessionName: '',
-    startedAt: now,
+    startedAt: nowIso,
     status: 'idle',
     facilitator: null,
     participants: new Map<string, ParticipantInfo>(),
-    updatedAt: now,
+    updatedAt: nowIso,
+    lastActivityAt: nowMs,
   };
+}
+
+function touchSessionActivity(target: InternalSessionState): string {
+  const nowMs = Date.now();
+  const nowIso = new Date(nowMs).toISOString();
+  target.lastActivityAt = nowMs;
+  target.updatedAt = nowIso;
+  return nowIso;
+}
+
+function hasActiveSessionData(target: InternalSessionState): boolean {
+  return (
+    target.status !== 'idle' ||
+    target.facilitator !== null ||
+    target.participants.size > 0
+  );
 }
 
 let session: InternalSessionState = createFreshSession();
@@ -95,7 +117,20 @@ async function startServer() {
     }
   };
 
+  const checkSessionInactivity = (): boolean => {
+    if (
+      hasActiveSessionData(session) &&
+      Date.now() - session.lastActivityAt >= SESSION_INACTIVITY_TIMEOUT_MS
+    ) {
+      session = createFreshSession();
+      broadcastState('session:expired');
+      return true;
+    }
+    return false;
+  };
+
   wss.on('connection', (ws) => {
+    checkSessionInactivity();
     ws.send(
       JSON.stringify({
         type: 'session:state',
@@ -105,7 +140,7 @@ async function startServer() {
     );
   });
 
-  // Periodic keep-alive ping for WebSockets
+  // Periodic keep-alive ping for WebSockets (does NOT count as user activity)
   const heartbeat = setInterval(() => {
     for (const client of wss.clients) {
       if (client.readyState === WebSocket.OPEN) {
@@ -114,17 +149,25 @@ async function startServer() {
     }
   }, 30000);
 
+  // Check every minute for sessions inactive for more than 1.5 hours (90 minutes)
+  const inactivityWatcher = setInterval(() => {
+    checkSessionInactivity();
+  }, 60000);
+
   wss.on('close', () => {
     clearInterval(heartbeat);
+    clearInterval(inactivityWatcher);
   });
 
   // --- API ROUTES ---
 
   app.get('/api/session', (_req, res) => {
+    checkSessionInactivity();
     res.json(buildSnapshot());
   });
 
   app.post('/api/session/facilitator', (req, res) => {
+    checkSessionInactivity();
     const rawName = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
     const rawSessionName =
       typeof req.body?.sessionName === 'string' ? req.body.sessionName.trim() : '';
@@ -133,6 +176,7 @@ async function startServer() {
     // Allow the active facilitator to re-enter their own session seamlessly
     if (session.facilitator) {
       if (existingToken && session.facilitator.id === existingToken) {
+        touchSessionActivity(session);
         res.json({
           facilitator: session.facilitator,
           snapshot: buildSnapshot(),
@@ -154,7 +198,7 @@ async function startServer() {
     }
 
     const facilitatorName = rawName.length >= 2 ? rawName.slice(0, 60) : 'Facilitador';
-    const now = new Date().toISOString();
+    const now = touchSessionActivity(session);
 
     const facilitator: FacilitatorInfo = {
       id: crypto.randomUUID(),
@@ -168,7 +212,6 @@ async function startServer() {
     if (session.status === 'idle') {
       session.status = 'active';
     }
-    session.updatedAt = now;
 
     broadcastState('facilitator:joined');
 
@@ -179,6 +222,7 @@ async function startServer() {
   });
 
   app.post('/api/session/participants', (req, res) => {
+    checkSessionInactivity();
     const rawName = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
     if (rawName.length < 2 || rawName.length > 60) {
       res.status(400).json({
@@ -187,7 +231,7 @@ async function startServer() {
       return;
     }
 
-    const now = new Date().toISOString();
+    const now = touchSessionActivity(session);
     const participant: ParticipantInfo = {
       id: crypto.randomUUID(),
       name: rawName,
@@ -201,7 +245,6 @@ async function startServer() {
     if (session.status === 'idle') {
       session.status = 'active';
     }
-    session.updatedAt = now;
 
     broadcastState('participant:joined');
 
@@ -212,6 +255,7 @@ async function startServer() {
   });
 
   app.put('/api/session/participants/:id/order', (req, res) => {
+    checkSessionInactivity();
     const participantId = req.params.id;
     const participant = session.participants.get(participantId);
 
@@ -238,13 +282,12 @@ async function startServer() {
       return;
     }
 
-    const now = new Date().toISOString();
+    const now = touchSessionActivity(session);
     const hasChangedFromDefault = nextOrder.some((id, idx) => id !== DEFAULT_PRINCIPLE_ORDER[idx]);
 
     participant.order = [...nextOrder];
     participant.hasReordered = participant.hasReordered || hasChangedFromDefault;
     participant.updatedAt = now;
-    session.updatedAt = now;
 
     broadcastState('participant:reordered');
 
@@ -255,6 +298,7 @@ async function startServer() {
   });
 
   app.post('/api/session/results', (req, res) => {
+    checkSessionInactivity();
     const facilitatorId = typeof req.body?.facilitatorId === 'string' ? req.body.facilitatorId : '';
 
     if (!session.facilitator || (facilitatorId && session.facilitator.id !== facilitatorId)) {
@@ -272,7 +316,7 @@ async function startServer() {
     }
 
     session.status = 'results';
-    session.updatedAt = new Date().toISOString();
+    touchSessionActivity(session);
 
     broadcastState('session:results');
 
@@ -282,6 +326,7 @@ async function startServer() {
   });
 
   app.post('/api/session/end', (req, res) => {
+    checkSessionInactivity();
     const facilitatorId = typeof req.body?.facilitatorId === 'string' ? req.body.facilitatorId : '';
 
     if (session.facilitator && facilitatorId && session.facilitator.id !== facilitatorId) {

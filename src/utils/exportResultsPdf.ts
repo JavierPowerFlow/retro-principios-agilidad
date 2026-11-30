@@ -234,6 +234,11 @@ export function exportConsolidatedResultsPdf({
   doc.setFontSize(7.2);
   doc.setTextColor(148, 163, 184);
   doc.text(
+    'Derechos de autor: PowerFlow © 2026 por Javier Domínguez bajo CC BY-NC-SA 4.0',
+    marginX,
+    pageHeight - 6
+  );
+  doc.text(
     'Fuente: Manifiesto Ágil, 12 principios (2001)',
     pageWidth - marginX,
     pageHeight - 6,

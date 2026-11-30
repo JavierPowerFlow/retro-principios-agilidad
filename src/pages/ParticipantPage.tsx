@@ -10,6 +10,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { ConsolidatedTower } from '../components/ConsolidatedTower';
 import { DraggableTower } from '../components/DraggableTower';
+import { Footer } from '../components/Footer';
 import { Navbar } from '../components/Navbar';
 import { useSession } from '../context/SessionContext';
 import { DEFAULT_PRINCIPLE_ORDER } from '../shared/principles';
@@ -430,6 +431,7 @@ export function ParticipantPage() {
           </div>
         )}
       </main>
+      <Footer />
     </div>
   );
 }

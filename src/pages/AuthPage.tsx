@@ -2,6 +2,7 @@ import { AlertCircle, ArrowRight, Loader2, Lock, ShieldCheck, Users } from 'luci
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
+import { Footer } from '../components/Footer';
 import { Navbar } from '../components/Navbar';
 import { useSession } from '../context/SessionContext';
 
@@ -345,6 +346,7 @@ export function AuthPage() {
           </div>
         )}
       </main>
+      <Footer />
     </div>
   );
 }
