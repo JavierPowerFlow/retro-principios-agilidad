@@ -22,6 +22,8 @@ interface SessionContextValue {
   currentParticipant: ParticipantInfo | null;
   startFacilitatorSession: (name: string, sessionName: string) => Promise<FacilitatorInfo>;
   joinAsParticipant: (name: string) => Promise<ParticipantInfo>;
+  leaveAsParticipant: () => Promise<void>;
+  confirmParticipantContinuation: () => Promise<void>;
   updateParticipantOrder: (order: number[]) => Promise<void>;
   publishResults: (excludedParticipantIds?: string[]) => Promise<void>;
   endSession: () => Promise<void>;
@@ -233,6 +235,45 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     [applySnapshot]
   );
 
+  const leaveAsParticipant = useCallback(async (): Promise<void> => {
+    if (!localParticipantId) return;
+
+    const response = await fetch(`/api/session/participants/${localParticipantId}`, {
+      method: 'DELETE',
+    });
+
+    const data = await response.json();
+    if (!response.ok) {
+      if (data.snapshot) {
+        applySnapshot(data.snapshot);
+      }
+      throw new Error(data.error || 'No fue posible salir de la sala.');
+    }
+
+    sessionStorage.removeItem(STORAGE_KEYS.participantId);
+    setLocalParticipantId(null);
+    if (data.snapshot) {
+      applySnapshot(data.snapshot);
+    }
+  }, [applySnapshot, localParticipantId]);
+
+  const confirmParticipantContinuation = useCallback(async (): Promise<void> => {
+    if (!localParticipantId) return;
+
+    const response = await fetch(`/api/session/participants/${localParticipantId}/confirm`, {
+      method: 'POST',
+    });
+
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(data.error || 'No fue posible confirmar tu continuidad en la sesión.');
+    }
+
+    if (data.snapshot) {
+      applySnapshot(data.snapshot);
+    }
+  }, [applySnapshot, localParticipantId]);
+
   const updateParticipantOrder = useCallback(
     async (order: number[]): Promise<void> => {
       if (!localParticipantId) {
@@ -315,6 +356,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       currentParticipant,
       startFacilitatorSession,
       joinAsParticipant,
+      leaveAsParticipant,
+      confirmParticipantContinuation,
       updateParticipantOrder,
       publishResults,
       endSession,
@@ -330,6 +373,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       currentParticipant,
       startFacilitatorSession,
       joinAsParticipant,
+      leaveAsParticipant,
+      confirmParticipantContinuation,
       updateParticipantOrder,
       publishResults,
       endSession,

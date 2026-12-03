@@ -100,6 +100,7 @@ export interface ParticipantInfo {
   order: number[];
   hasReordered: boolean;
   excludedFromResults: boolean;
+  joinedBeforeFacilitator: boolean;
   joinedAt: string;
   updatedAt: string;
 }

@@ -1,8 +1,12 @@
 import {
   AlertCircle,
+  ArrowRight,
   CheckCircle2,
+  Clock,
   Loader2,
   Lock,
+  LogOut,
+  Play,
   RotateCcw,
   UserCheck,
 } from 'lucide-react';
@@ -22,12 +26,16 @@ export function ParticipantPage() {
     isLoading,
     currentParticipant,
     joinAsParticipant,
+    leaveAsParticipant,
+    confirmParticipantContinuation,
     updateParticipantOrder,
   } = useSession();
 
   const [name, setName] = useState('');
   const [nameTouched, setNameTouched] = useState(false);
   const [isJoining, setIsJoining] = useState(false);
+  const [isLeaving, setIsLeaving] = useState(false);
+  const [isConfirmingContinue, setIsConfirmingContinue] = useState(false);
 
   const [localOrder, setLocalOrder] = useState<number[]>(DEFAULT_PRINCIPLE_ORDER);
   const [isSavingOrder, setIsSavingOrder] = useState(false);
@@ -68,6 +76,15 @@ export function ParticipantPage() {
   }, []);
 
   const isResultsPublished = snapshot?.status === 'results';
+  const waitingForFacilitator = Boolean(
+    currentParticipant && !snapshot?.facilitator && !isResultsPublished
+  );
+  const needsContinueDecision = Boolean(
+    currentParticipant &&
+      snapshot?.facilitator &&
+      currentParticipant.joinedBeforeFacilitator &&
+      !isResultsPublished
+  );
   const includedParticipantsCount = (snapshot?.participants ?? []).filter(
     (p) => !p.excludedFromResults
   ).length;
@@ -164,6 +181,34 @@ export function ParticipantPage() {
       toast.error(msg);
     } finally {
       setIsResettingOrder(false);
+    }
+  };
+
+  const handleLeaveSession = async () => {
+    setIsLeaving(true);
+    try {
+      await leaveAsParticipant();
+      setSelectedPrinciple(null);
+      toast.info('Saliste de la sala. Puedes volver a ingresar cuando lo desees.');
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : 'No fue posible salir de la sala.';
+      toast.error(msg);
+    } finally {
+      setIsLeaving(false);
+    }
+  };
+
+  const handleConfirmContinuation = async () => {
+    setIsConfirmingContinue(true);
+    try {
+      await confirmParticipantContinuation();
+      toast.success('¡Perfecto! Continúa ordenando tu torre en la sesión.');
+    } catch (error) {
+      const msg =
+        error instanceof Error ? error.message : 'No fue posible confirmar tu continuidad.';
+      toast.error(msg);
+    } finally {
+      setIsConfirmingContinue(false);
     }
   };
 
@@ -339,21 +384,59 @@ export function ParticipantPage() {
               </div>
 
               {!isResultsPublished && (
-                <button
-                  type="button"
-                  onClick={handleResetOrder}
-                  disabled={isResettingOrder}
-                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-[#E2E6F0] bg-white hover:bg-[#F6F7FA] text-[#121C4E] text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
-                >
-                  {isResettingOrder ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <RotateCcw className="w-4 h-4" />
+                <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                  {waitingForFacilitator && (
+                    <button
+                      type="button"
+                      onClick={handleLeaveSession}
+                      disabled={isLeaving}
+                      className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-[#D2006E]/35 bg-white hover:bg-[#FDF2F8] text-[#D2006E] text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
+                    >
+                      {isLeaving ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <LogOut className="w-4 h-4" />
+                      )}
+                      {isLeaving ? 'Saliendo...' : 'Salir de la sala'}
+                    </button>
                   )}
-                  Restablecer orden
-                </button>
+
+                  <button
+                    type="button"
+                    onClick={handleResetOrder}
+                    disabled={isResettingOrder || isLeaving}
+                    className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-[#E2E6F0] bg-white hover:bg-[#F6F7FA] text-[#121C4E] text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
+                  >
+                    {isResettingOrder ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <RotateCcw className="w-4 h-4" />
+                    )}
+                    Restablecer orden
+                  </button>
+                </div>
               )}
             </div>
+
+            {waitingForFacilitator && (
+              <div className="bg-white rounded-2xl border border-[#121C4E]/20 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-start gap-3">
+                  <div className="w-9 h-9 rounded-lg bg-[#EEF1F8] text-[#121C4E] flex items-center justify-center shrink-0">
+                    <Clock className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <p className="font-display text-sm font-bold text-[#121C4E]">
+                      Esperando a que el facilitador inicie la sesión
+                    </p>
+                    <p className="text-xs sm:text-sm text-[#525F7F] mt-0.5 leading-relaxed">
+                      Ingresaste antes de que comenzara la sala. Puedes ir ordenando tus bloques
+                      mientras esperas o salir de la sala si lo prefieres; cuando el facilitador
+                      empiece podrás decidir si continuar.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {isResultsPublished ? (
               /* Locked State + Consolidated Tower View */
@@ -448,6 +531,84 @@ export function ParticipantPage() {
         )}
       </main>
       <Footer />
+
+      {/* Session Started Decision Modal for Early Participants */}
+      {needsContinueDecision && snapshot?.facilitator && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="session-started-title"
+          className="fixed inset-0 z-50 bg-[#121C4E]/55 backdrop-blur-[2px] flex items-center justify-center p-4 sm:p-6"
+        >
+          <div className="w-full max-w-lg rounded-2xl bg-white border border-[#D2006E]/35 shadow-2xl overflow-hidden">
+            <div className="px-6 sm:px-7 pt-6 pb-5 space-y-4">
+              <div className="flex items-start gap-3.5">
+                <div className="w-11 h-11 rounded-xl bg-[#FDF2F8] text-[#D2006E] flex items-center justify-center shrink-0">
+                  <Play className="w-5 h-5" />
+                </div>
+                <div>
+                  <p className="font-display text-xs font-bold text-[#D2006E]">
+                    El facilitador inició la sesión
+                  </p>
+                  <h2
+                    id="session-started-title"
+                    className="font-display text-xl font-extrabold text-[#121C4E] mt-0.5"
+                  >
+                    {snapshot.sessionName || 'Retrospectiva de los principios de agilidad'}
+                  </h2>
+                </div>
+              </div>
+
+              <p className="text-sm text-[#525F7F] leading-relaxed">
+                <strong className="text-[#121C4E]">{snapshot.facilitator.name}</strong> acaba de
+                abrir la dinámica. Como ingresaste antes de que comenzara la sesión, decide si
+                deseas continuar participando con tu torre o salir de la sala.
+              </p>
+            </div>
+
+            <div className="px-6 sm:px-7 py-4 bg-[#F6F7FA] border-t border-[#E2E6F0] flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-3">
+              <button
+                type="button"
+                onClick={handleLeaveSession}
+                disabled={isLeaving || isConfirmingContinue}
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-[#E2E6F0] bg-white hover:bg-[#FDF2F8] hover:border-[#D2006E]/35 text-[#525F7F] hover:text-[#D2006E] text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50"
+              >
+                {isLeaving ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    Saliendo...
+                  </>
+                ) : (
+                  <>
+                    <LogOut className="w-4 h-4" />
+                    Salir de la sala
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={handleConfirmContinuation}
+                disabled={isConfirmingContinue || isLeaving}
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-[#D2006E] hover:bg-[#B0005B] disabled:opacity-50 text-white font-display text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer"
+              >
+                {isConfirmingContinue ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    Confirmando...
+                  </>
+                ) : (
+                  <>
+                    Continuar en la sesión
+                    <ArrowRight className="w-4 h-4" />
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <PrincipleDetailModal
         principle={selectedPrinciple?.principle ?? null}
         currentPosition={selectedPrinciple?.position}

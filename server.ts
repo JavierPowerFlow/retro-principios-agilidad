@@ -239,6 +239,7 @@ async function startServer() {
       order: [...DEFAULT_PRINCIPLE_ORDER],
       hasReordered: false,
       excludedFromResults: false,
+      joinedBeforeFacilitator: session.facilitator === null,
       joinedAt: now,
       updatedAt: now,
     };
@@ -295,6 +296,74 @@ async function startServer() {
 
     res.json({
       participant,
+      snapshot: buildSnapshot(),
+    });
+  });
+
+  app.post('/api/session/participants/:id/confirm', (req, res) => {
+    checkSessionInactivity();
+    const participantId = req.params.id;
+    const participant = session.participants.get(participantId);
+
+    if (!participant) {
+      res.status(404).json({
+        error: 'No se encontró tu registro en la sesión actual.',
+      });
+      return;
+    }
+
+    const now = touchSessionActivity(session);
+    participant.joinedBeforeFacilitator = false;
+    participant.updatedAt = now;
+
+    broadcastState('participant:confirmed');
+
+    res.json({
+      participant,
+      snapshot: buildSnapshot(),
+    });
+  });
+
+  app.delete('/api/session/participants/:id', (req, res) => {
+    checkSessionInactivity();
+    const participantId = req.params.id;
+    const participant = session.participants.get(participantId);
+
+    if (!participant) {
+      res.json({
+        ok: true,
+        snapshot: buildSnapshot(),
+      });
+      return;
+    }
+
+    if (session.status === 'results') {
+      res.status(403).json({
+        error: 'La sesión ya publicó sus resultados y no permite salir de la sala.',
+        snapshot: buildSnapshot(),
+      });
+      return;
+    }
+
+    if (session.facilitator !== null && !participant.joinedBeforeFacilitator) {
+      res.status(403).json({
+        error: 'La sesión ya se encuentra en curso.',
+        snapshot: buildSnapshot(),
+      });
+      return;
+    }
+
+    session.participants.delete(participantId);
+
+    if (session.facilitator === null && session.participants.size === 0) {
+      session.status = 'idle';
+    }
+
+    touchSessionActivity(session);
+    broadcastState('participant:left');
+
+    res.json({
+      ok: true,
       snapshot: buildSnapshot(),
     });
   });
