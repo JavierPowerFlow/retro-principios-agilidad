@@ -12,8 +12,9 @@ import { ConsolidatedTower } from '../components/ConsolidatedTower';
 import { DraggableTower } from '../components/DraggableTower';
 import { Footer } from '../components/Footer';
 import { Navbar } from '../components/Navbar';
+import { PrincipleDetailModal } from '../components/PrincipleDetailModal';
 import { useSession } from '../context/SessionContext';
-import { DEFAULT_PRINCIPLE_ORDER } from '../shared/principles';
+import { AgilePrinciple, DEFAULT_PRINCIPLE_ORDER } from '../shared/principles';
 
 export function ParticipantPage() {
   const {
@@ -32,6 +33,10 @@ export function ParticipantPage() {
   const [isSavingOrder, setIsSavingOrder] = useState(false);
   const [isResettingOrder, setIsResettingOrder] = useState(false);
   const [resultsTab, setResultsTab] = useState<'consolidated' | 'personal'>('consolidated');
+  const [selectedPrinciple, setSelectedPrinciple] = useState<{
+    principle: AgilePrinciple;
+    position: number;
+  } | null>(null);
 
   const saveTimeoutRef = useRef<number | null>(null);
   const hasShownFirstMoveToastRef = useRef(false);
@@ -43,6 +48,7 @@ export function ParticipantPage() {
     } else {
       setLocalOrder(DEFAULT_PRINCIPLE_ORDER);
       hasShownFirstMoveToastRef.current = false;
+      setSelectedPrinciple(null);
     }
   }, [currentParticipant?.id, snapshot?.sessionId]);
 
@@ -62,6 +68,9 @@ export function ParticipantPage() {
   }, []);
 
   const isResultsPublished = snapshot?.status === 'results';
+  const includedParticipantsCount = (snapshot?.participants ?? []).filter(
+    (p) => !p.excludedFromResults
+  ).length;
   const nameError =
     nameTouched && name.trim().length < 2
       ? 'Ingresa tu nombre (mínimo 2 caracteres) para unirte.'
@@ -194,7 +203,7 @@ export function ParticipantPage() {
                 </div>
                 <ConsolidatedTower
                   blocks={snapshot?.consolidated ?? []}
-                  totalParticipants={snapshot?.participants.length ?? 0}
+                  totalParticipants={includedParticipantsCount}
                 />
               </div>
             ) : (
@@ -359,8 +368,9 @@ export function ParticipantPage() {
                         Votación finalizada por el facilitador
                       </h2>
                       <p className="text-sm text-[#525F7F] mt-0.5">
-                        Ya no es posible mover los bloques. Explora cómo quedó la torre consolidada
-                        del equipo.
+                        {currentParticipant.excludedFromResults
+                          ? 'Como tu torre permaneció en el orden inicial sin cambios, el facilitador te marcó como que dejaste de participar para no afectar los resultados del grupo.'
+                          : 'Ya no es posible mover los bloques. Explora cómo quedó la torre consolidada del equipo.'}
                       </p>
                     </div>
                   </div>
@@ -395,7 +405,7 @@ export function ParticipantPage() {
                 {resultsTab === 'consolidated' ? (
                   <ConsolidatedTower
                     blocks={snapshot?.consolidated ?? []}
-                    totalParticipants={snapshot?.participants.length ?? 0}
+                    totalParticipants={includedParticipantsCount}
                   />
                 ) : (
                   <DraggableTower
@@ -403,6 +413,9 @@ export function ParticipantPage() {
                     locked={true}
                     onReorder={handleReorder}
                     onMoveStep={handleMoveStep}
+                    onSelectPrinciple={(principle, position) =>
+                      setSelectedPrinciple({ principle, position })
+                    }
                   />
                 )}
               </div>
@@ -415,8 +428,8 @@ export function ParticipantPage() {
                   </h2>
                   <p className="text-sm text-[#525F7F] mt-1">
                     Arrastra los bloques hacia arriba para darles mayor prioridad o hacia abajo para
-                    menor prioridad. La sesión concluirá cuando el facilitador publique los
-                    resultados.
+                    menor prioridad. Haz clic en cualquier principio para consultar su explicación y
+                    luego volver a ordenar tu torre.
                   </p>
                 </div>
 
@@ -425,6 +438,9 @@ export function ParticipantPage() {
                   locked={false}
                   onReorder={handleReorder}
                   onMoveStep={handleMoveStep}
+                  onSelectPrinciple={(principle, position) =>
+                    setSelectedPrinciple({ principle, position })
+                  }
                 />
               </div>
             )}
@@ -432,6 +448,11 @@ export function ParticipantPage() {
         )}
       </main>
       <Footer />
+      <PrincipleDetailModal
+        principle={selectedPrinciple?.principle ?? null}
+        currentPosition={selectedPrinciple?.position}
+        onClose={() => setSelectedPrinciple(null)}
+      />
     </div>
   );
 }

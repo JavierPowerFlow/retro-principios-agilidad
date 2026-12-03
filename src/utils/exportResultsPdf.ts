@@ -46,7 +46,9 @@ export function exportConsolidatedResultsPdf({
   const pageHeight = doc.internal.pageSize.getHeight();
   const marginX = 14;
   const contentWidth = pageWidth - marginX * 2;
-  const totalParticipants = participants.length;
+  const includedParticipants = participants.filter((p) => !p.excludedFromResults);
+  const excludedParticipants = participants.filter((p) => p.excludedFromResults);
+  const totalParticipants = includedParticipants.length;
   const safeSessionName = sessionName.trim() || 'Retrospectiva de los principios de agilidad';
   const formattedDate = formatDateSpanish(sessionDate);
 
@@ -73,16 +75,19 @@ export function exportConsolidatedResultsPdf({
 
   // Metadata Line: Date · Facilitator · Participants
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9);
+  doc.setFontSize(8.8);
   doc.setTextColor(226, 232, 240);
-  const participantsLabel = `${totalParticipants} ${
-    totalParticipants === 1 ? 'participante' : 'participantes'
-  }`;
+  const participantsLabel =
+    excludedParticipants.length > 0
+      ? `${totalParticipants} en cómputo (${excludedParticipants.length} ${
+          excludedParticipants.length === 1 ? 'dejó de participar' : 'dejaron de participar'
+        })`
+      : `${totalParticipants} ${totalParticipants === 1 ? 'participante' : 'participantes'}`;
   const metaText = `Fecha: ${formattedDate}   |   Facilitador: ${facilitatorName}   |   ${participantsLabel}`;
   doc.text(metaText, marginX, 29.5);
 
   // --- Section Subtitle ---
-  let cursorY = headerHeight + 10;
+  let cursorY = headerHeight + 9;
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(11);
   doc.setTextColor(18, 28, 78);
@@ -98,11 +103,11 @@ export function exportConsolidatedResultsPdf({
     { align: 'right' }
   );
 
-  cursorY += 5;
+  cursorY += 4.5;
 
   // --- 12 Stacked Consolidated Blocks ---
-  const rowHeight = 16.5;
-  const rowGap = 2.4;
+  const rowHeight = excludedParticipants.length > 0 ? 15.6 : 16.5;
+  const rowGap = excludedParticipants.length > 0 ? 2.1 : 2.4;
 
   blocks.forEach((item) => {
     const isFirst = item.towerPosition === 1;
@@ -214,23 +219,42 @@ export function exportConsolidatedResultsPdf({
     cursorY += rowHeight + rowGap;
   });
 
-  // --- Footer: Participants Roster & Source ---
-  const footerY = Math.min(cursorY + 3, pageHeight - 16);
+  // --- Footer: Participants Roster & Excluded Participants ---
+  const footerY = Math.min(cursorY + 2.5, pageHeight - (excludedParticipants.length > 0 ? 25 : 16));
   doc.setDrawColor(226, 230, 240);
   doc.setLineWidth(0.25);
   doc.line(marginX, footerY, pageWidth - marginX, footerY);
 
-  const participantNames =
-    participants.length > 0
-      ? participants.map((p) => p.name).join(', ')
-      : 'Sin participantes registrados';
+  const includedNames =
+    includedParticipants.length > 0
+      ? includedParticipants.map((p) => p.name).join(', ')
+      : 'Sin participantes incluidos';
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.5);
   doc.setTextColor(82, 95, 127);
-  const rosterLines = doc.splitTextToSize(`Participantes: ${participantNames}`, contentWidth);
-  doc.text(rosterLines.slice(0, 2), marginX, footerY + 4.8);
+  const includedLabelPrefix =
+    excludedParticipants.length > 0
+      ? `Participantes en cómputo (${includedParticipants.length}): `
+      : `Participantes (${includedParticipants.length}): `;
+  const rosterLines = doc.splitTextToSize(`${includedLabelPrefix}${includedNames}`, contentWidth);
+  const visibleRosterLines = rosterLines.slice(0, 2);
+  doc.text(visibleRosterLines, marginX, footerY + 4.4);
 
+  if (excludedParticipants.length > 0) {
+    const excludedY = footerY + 4.4 + visibleRosterLines.length * 3.5 + 1.2;
+    const excludedNames = excludedParticipants.map((p) => p.name).join(', ');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.5);
+    doc.setTextColor(180, 83, 9); // #B45309
+    const excludedLines = doc.splitTextToSize(
+      `Dejaron de participar — excluidos del cómputo (${excludedParticipants.length}): ${excludedNames}`,
+      contentWidth
+    );
+    doc.text(excludedLines.slice(0, 2), marginX, excludedY);
+  }
+
+  doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.2);
   doc.setTextColor(148, 163, 184);
   doc.text(

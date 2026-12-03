@@ -99,6 +99,7 @@ export interface ParticipantInfo {
   name: string;
   order: number[];
   hasReordered: boolean;
+  excludedFromResults: boolean;
   joinedAt: string;
   updatedAt: string;
 }

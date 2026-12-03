@@ -81,8 +81,9 @@ function buildSnapshot(): SessionSnapshot {
   const participantsList = Array.from(session.participants.values()).sort(
     (a, b) => new Date(a.joinedAt).getTime() - new Date(b.joinedAt).getTime()
   );
+  const includedParticipants = participantsList.filter((p) => !p.excludedFromResults);
   const consolidated =
-    session.status === 'results' ? computeConsolidatedTower(participantsList) : [];
+    session.status === 'results' ? computeConsolidatedTower(includedParticipants) : [];
 
   return {
     sessionId: session.sessionId,
@@ -237,6 +238,7 @@ async function startServer() {
       name: rawName,
       order: [...DEFAULT_PRINCIPLE_ORDER],
       hasReordered: false,
+      excludedFromResults: false,
       joinedAt: now,
       updatedAt: now,
     };
@@ -300,6 +302,9 @@ async function startServer() {
   app.post('/api/session/results', (req, res) => {
     checkSessionInactivity();
     const facilitatorId = typeof req.body?.facilitatorId === 'string' ? req.body.facilitatorId : '';
+    const rawExcludedIds = Array.isArray(req.body?.excludedParticipantIds)
+      ? req.body.excludedParticipantIds.filter((id: unknown): id is string => typeof id === 'string')
+      : [];
 
     if (!session.facilitator || (facilitatorId && session.facilitator.id !== facilitatorId)) {
       res.status(403).json({
@@ -313,6 +318,25 @@ async function startServer() {
         error: 'Aún no hay participantes en la sesión para consolidar resultados.',
       });
       return;
+    }
+
+    const excludedSet = new Set<string>(rawExcludedIds);
+    let includedCount = 0;
+    for (const participant of session.participants.values()) {
+      if (!excludedSet.has(participant.id)) {
+        includedCount += 1;
+      }
+    }
+
+    if (includedCount === 0) {
+      res.status(400).json({
+        error: 'Debe quedar al menos un participante incluido en el cómputo para consolidar los resultados.',
+      });
+      return;
+    }
+
+    for (const participant of session.participants.values()) {
+      participant.excludedFromResults = excludedSet.has(participant.id);
     }
 
     session.status = 'results';

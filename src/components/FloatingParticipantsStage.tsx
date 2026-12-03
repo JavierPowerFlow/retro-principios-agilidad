@@ -203,8 +203,14 @@ export function FloatingParticipantsStage({ participants }: FloatingParticipants
                     <p className="font-display text-sm font-bold text-[#121C4E] truncate">
                       {participant.name}
                     </p>
-                    <p className="text-xs text-[#525F7F] mt-0.5 whitespace-nowrap">
-                      {participant.hasReordered ? 'Torre ajustada' : 'Orden inicial'}
+                    <p
+                      className={`text-xs mt-0.5 whitespace-nowrap ${
+                        participant.hasReordered
+                          ? 'text-[#15733D] font-medium'
+                          : 'text-[#B45309] font-medium'
+                      }`}
+                    >
+                      {participant.hasReordered ? 'Torre ajustada' : 'Sin mover su torre'}
                     </p>
                   </div>
                 </motion.div>

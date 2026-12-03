@@ -23,7 +23,7 @@ interface SessionContextValue {
   startFacilitatorSession: (name: string, sessionName: string) => Promise<FacilitatorInfo>;
   joinAsParticipant: (name: string) => Promise<ParticipantInfo>;
   updateParticipantOrder: (order: number[]) => Promise<void>;
-  publishResults: () => Promise<void>;
+  publishResults: (excludedParticipantIds?: string[]) => Promise<void>;
   endSession: () => Promise<void>;
   refreshSession: () => Promise<void>;
 }
@@ -258,20 +258,26 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     [applySnapshot, localParticipantId]
   );
 
-  const publishResults = useCallback(async (): Promise<void> => {
-    const response = await fetch('/api/session/results', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ facilitatorId: localFacilitatorId }),
-    });
+  const publishResults = useCallback(
+    async (excludedParticipantIds: string[] = []): Promise<void> => {
+      const response = await fetch('/api/session/results', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          facilitatorId: localFacilitatorId,
+          excludedParticipantIds,
+        }),
+      });
 
-    const data = await response.json();
-    if (!response.ok) {
-      throw new Error(data.error || 'No se pudieron mostrar los resultados.');
-    }
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || 'No se pudieron mostrar los resultados.');
+      }
 
-    applySnapshot(data.snapshot);
-  }, [applySnapshot, localFacilitatorId]);
+      applySnapshot(data.snapshot);
+    },
+    [applySnapshot, localFacilitatorId]
+  );
 
   const endSession = useCallback(async (): Promise<void> => {
     const response = await fetch('/api/session/end', {
